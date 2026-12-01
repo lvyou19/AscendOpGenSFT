@@ -5,18 +5,7 @@
 - **批跑**：`run_benchmark_ascendc.sh`，默认自动采集并清洗；加 `--no-trace` 可关闭。
 - **交互采集**：`trace_claude.sh`，启动带轨迹采集的交互式 Claude，退出后自动清理。
 
-仓库已包含所需内容，无需下载其他 benchmark 仓库：
-
-- 工具：`AscendOpGenSFT/dataset_distillation/`
-- 数据：`AscendOpGenSFT/benchmark/NPUKernelBench/`
-
 ## 1. 运行前准备
-
-准备 CANN 环境：
-
-```bash
-source /usr/local/Ascend/ascend-toolkit/latest/set_env.sh
-```
 
 批跑会启动 `claude -p`，因此需要确保 Claude 能加载 AscendC 相关配置：
 
