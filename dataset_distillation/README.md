@@ -6,19 +6,50 @@
 
 ---
 
-## 第一步：git clone
+## 第一步：准备项目和 benchmark 数据
+
+以下示例均以 **CANNBot 项目根目录**为工作目录。批跑工具随项目提供，位于 `AscendOpGenSFT/dataset_distillation/`，不在 benchmark 仓库中。
 
 ```bash
-git clone -b br_data_distribution_update https://gitcode.com/sijiaali/ascendc-kernelgen-data.git
-cd ascendc-kernelgen-data
+cd /path/to/tilelang2ascendc-ops-generator
+
+# 已有 benchmark 数据时可跳过 clone
+git clone -b br_data_distribution_update https://gitcode.com/sijiaali/ascendc-kernelgen-data.git /path/to/ascendc-kernelgen-data
 ```
 
-> **注意**：批跑脚本会调 `claude -p` 生成算子，claude 需要加载 ascendc skill。如果你的 skill 是项目级安装的（`.claude/skills/`），必须在这个项目目录下跑批跑脚本；如果是全局安装的（`~/.claude/skills/`），任何目录都行。
+> **注意**：批跑脚本会调用 `claude -p` 生成算子，claude 需要加载 AscendC 相关 skill。如果使用项目级 skills（`.claude/skills/`），必须在包含该 `.claude` 目录的项目根目录下运行；如果使用全局 skills（`~/.claude/skills/`），可在其他目录运行，但要相应调整脚本路径。
 
-clone 下来后 `script/` 目录长这样：
+### 项目级配置与全局配置
+
+批跑脚本会在**当前工作目录**启动 `claude -p` 子进程，因此配置安装位置会影响运行目录的选择：
+
+| 配置方式 | 配置位置 | 运行目录要求 |
+|----------|----------|--------------|
+| 项目级配置 | 项目根目录下的 `.claude/skills/`、`.claude/agents/`、`.claude/settings*.json`、`.claude/hooks/`，以及 `CLAUDE.md` | 在包含这些配置的项目根目录运行，确保子进程加载完整项目配置 |
+| 全局配置 | `~/.claude/skills/`、`~/.claude/agents/`、`~/.claude/settings.json` 等 | 所需依赖均已全局安装时，可在其他目录运行；脚本路径需改为绝对路径或正确的相对路径 |
+
+**无论使用哪种配置，都推荐统一在项目根目录运行。** 当前脚本仍有一些路径以当前工作目录为基准：
+
+- `--output ./output/...` 等相对路径会写到当前工作目录下，建议直接使用绝对路径；
+- Shell 脚本会根据当前工作目录定位 Claude 项目的 `.jsonl` 轨迹目录；
+- 最后的 `generate_report_dynamic.py` 使用 `.claude/skills/...` 相对路径，不在项目根目录运行时可能跳过 `final_batch_report.md`，但不影响各算子的 `trace.md`、基础批跑报告和轨迹清洗；
+- proxy 启停和清洗脚本基于批跑脚本自身目录定位，不受当前工作目录影响。
+
+全局配置下从其他目录运行的示例：
+
+```bash
+bash /absolute/path/to/AscendOpGenSFT/dataset_distillation/run_benchmark_ascendc.sh \
+    --benchmark-dir /absolute/path/to/ascendc-kernelgen-data/npu_benchmark \
+    --level 1 \
+    --ids "3,4" \
+    --npu 0 \
+    --output /absolute/path/to/output/level_1
+```
+
+工具目录结构如下：
 
 ```
-script/
+AscendOpGenSFT/dataset_distillation/
 ├── run_benchmark_ascendc.sh     ← 批跑入口（批量生成算子，默认采集+清洗）
 ├── trace_claude.sh              ← 交互模式入口（单个 claude 窗口采集轨迹）
 └── proxy/                        ← 所有支撑脚本（不用手动跑）
@@ -64,7 +95,7 @@ export ANTHROPIC_MODEL=glm-5.2            # ③ 模型名
 在 proxy 侧集中配 key，转发时替换客户端认证（适合"key 统一放服务端管理"的用法）：
 
 ```bash
-cd script/proxy/claude-code-proxy/
+cd AscendOpGenSFT/dataset_distillation/proxy/claude-code-proxy/
 cp .env.example .env
 ```
 
@@ -81,7 +112,7 @@ SMALL_MODEL="k3"                                  #       时才需要映射到�
 > **同名环境变量优先于 `.env`**。`.env` 配好后，临时换 key / 多窗口分 key 不用再改文件：
 >
 > ```bash
-> ANTHROPIC_API_KEY=sk-窗口2的key bash script/run_benchmark_ascendc.sh ...
+> ANTHROPIC_API_KEY=sk-窗口2的key bash AscendOpGenSFT/dataset_distillation/run_benchmark_ascendc.sh ...
 > ```
 >
 > 只覆盖你 export 的那一项，`.env` 其余配置（上游、模型映射等）继续生效。
@@ -111,10 +142,10 @@ claude 的 `settings.json` 不需要配 `ANTHROPIC_BASE_URL`（批跑脚本自�
 ## 第三步：跑命令 ⭐
 
 ```bash
-cd ascendc-kernelgen-data
+cd /path/to/tilelang2ascendc-ops-generator
 
-bash script/run_benchmark_ascendc.sh \
-    --benchmark-dir /path/to/NPUKernelBench \
+bash AscendOpGenSFT/dataset_distillation/run_benchmark_ascendc.sh \
+    --benchmark-dir /path/to/ascendc-kernelgen-data/npu_benchmark \
     --level 1 \
     --ids "3,4" \
     --npu-list "4,5" \
@@ -125,13 +156,17 @@ bash script/run_benchmark_ascendc.sh \
 
 | 参数 | 必填 | 含义 |
 |------|:---:|------|
-| `--benchmark-dir` | ✅ | 算子描述文件根目录 |
+| `--benchmark-dir` | ✅ | 算子描述文件根目录，脚本会读取其中的 `level<N>/` 子目录 |
 | `--level` | ✅ | Level 编号（1/2/3/4） |
-| `--ids "3,4"` 或 `--range 1-30` | ✅ | 哪些算子 |
-| `--npu-list "4,5"` 或 `--npu 0` | ✅ | 哪些卡（多卡并行 / 单卡） |
-| `--output` | ✅ | 算子产出放哪 |
-| `--no-trace` | | 禁用轨迹采集（不起 proxy、不清洗，等价旧版无参行为；**默认启用**） |
-| `--proxy-port=N` | | 固定 proxy 端口为 N（默认：自动探测空闲端口，多窗口无需错开） |
+| `--ids "3,4"` | ✅* | 指定算子编号列表，使用英文逗号分隔 |
+| `--range 1-30` | ✅* | 指定连续算子编号范围 |
+| `--npu-list "4,5"` | | 多 NPU 列表；指定后进入多卡并行模式，并忽略 `--npu` |
+| `--npu 0` | | 单 NPU 设备 ID，默认 `0`；仅在未指定 `--npu-list` 时生效 |
+| `--output` | ✅ | 算子产出目录 |
+| `--no-trace` | | 禁用轨迹采集和清洗（默认采集并清洗）；与 `--proxy-port=N` 互斥 |
+| `--proxy-port=N` | | 固定 proxy 端口为 N（默认自动探测空闲端口，多窗口无需错开） |
+
+> `--ids` 和 `--range` **至少指定一个**；如果同时指定，脚本优先使用 `--range` 并忽略 `--ids`。NPU 参数均可省略，此时等价于 `--npu 0`。
 
 ---
 
@@ -143,9 +178,9 @@ bash script/run_benchmark_ascendc.sh \
 ```bash
 export ANTHROPIC_API_KEY=sk-kimi
 export ANTHROPIC_BASE_URL=https://api.moonshot.cn/anthropic
-bash script/run_benchmark_ascendc.sh \
-    --benchmark-dir /path/to/NPUKernelBench \
-    --level 1 --ids "1-30" --npu-list "0,1,2,3" \
+bash AscendOpGenSFT/dataset_distillation/run_benchmark_ascendc.sh \
+    --benchmark-dir /path/to/ascendc-kernelgen-data/npu_benchmark \
+    --level 1 --range 1-30 --npu-list "0,1,2,3" \
     --output ./output/level_1
 ```
 
@@ -153,17 +188,17 @@ bash script/run_benchmark_ascendc.sh \
 ```bash
 export ANTHROPIC_API_KEY=sk-glm
 export ANTHROPIC_BASE_URL=https://open.bigmodel.cn/api/anthropic
-bash script/run_benchmark_ascendc.sh \
-    --benchmark-dir /path/to/NPUKernelBench \
-    --level 1 --ids "31-60" --npu-list "4,5,6,7" \
-    --output ./output/level_1
+bash AscendOpGenSFT/dataset_distillation/run_benchmark_ascendc.sh \
+    --benchmark-dir /path/to/ascendc-kernelgen-data/npu_benchmark \
+    --level 1 --range 31-60 --npu-list "4,5,6,7" \
+    --output ./output/level_1_window2
 ```
 
 **关键点**：
 - 每个窗口 export 自己的 key/上游即可，互不干扰（透传模式下 key 跟着各自进程走）
-- 算子 id 不要重叠（窗口1 跑 1-30，窗口2 跑 31-60）
-- `--output` 同目录或不同目录都行；同目录算子自动合并，不同目录各自独立
-- 旧用法仍兼容：想固定端口传 `--proxy-port=8799`（占用即报错，不自动跳换）；想用共享 .env 的 key 走方式 B
+- 算子 ID 不要重叠（窗口 1 跑 1-30，窗口 2 跑 31-60）
+- **不同窗口建议使用不同的 `--output` 目录**，避免 `batch_report.md`、NPU 日志和锁文件互相覆盖或竞争
+- 旧用法仍兼容：想固定端口传 `--proxy-port=8799`（占用即报错，不自动跳换）；想用共享 `.env` 的 key 走方式 B
 
 ---
 
@@ -172,7 +207,7 @@ bash script/run_benchmark_ascendc.sh \
 不跑批跑，只想在**交互式 claude** 里干活（如打磨单个算子）并记录轨迹：
 
 ```bash
-bash script/trace_claude.sh
+bash AscendOpGenSFT/dataset_distillation/trace_claude.sh
 ```
 
 自动起 proxy → 进入正常交互 claude（和平时无差别）→ 退出时自动收摊并打印轨迹位置。claude 以 `IS_SANDBOX=1` + `--dangerously-skip-permissions` 启动，**免权限确认**（内部算子生成环境）。**配置与批跑同一套，零新增**；上游地址自动从环境变量 / 项目 `.claude/settings.*.json` / 全局 `~/.claude/settings.json` 取（优先级从高到低），key 和模型由 claude 自己带。
@@ -182,7 +217,7 @@ bash script/trace_claude.sh
 | `--keep` | 退出 claude 后保留 proxy，继续看轨迹 UI（手动 `kill -- -<pgid>` 停） |
 | `-- -p "hi" --model glm-5.2` | `--` 之后的参数原样透传给 claude |
 | `--print-base-url` | 只打印将使用的上游地址（排查配置用） |
-| `ANTHROPIC_API_KEY=sk-x bash script/trace_claude.sh` | 换 key（同批跑姿势） |
+| `ANTHROPIC_API_KEY=sk-x bash AscendOpGenSFT/dataset_distillation/trace_claude.sh` | 换 key（同批跑姿势） |
 
 - 实时轨迹 UI：启动 banner 里的 `http://127.0.0.1:<port>/trace`；
 - 轨迹落 `cc_traces/session_<时间戳>/`（与批跑的 `batch_` 目录区分），**每个会话一个 `sess_<短id>.db`**（`/clear` 换新话题自动拆新库，`--continue` 恢复续写原库）；
@@ -208,7 +243,7 @@ output/level_1/
 ### ② 算子轨迹 db（每算子独立） → proxy 目录下
 
 ```
-script/proxy/claude-code-proxy/cc_traces/batch_20260721_145351/
+AscendOpGenSFT/dataset_distillation/proxy/claude-code-proxy/cc_traces/batch_20260721_145351/
 ├── 3_Add.db         ← 算子 3 的完整 API 轨迹
 ├── 4_Abs.db         ← 算子 4 的完整 API 轨迹
 └── trace.db         ← fallback（非算子请求，可忽略）
@@ -219,7 +254,7 @@ script/proxy/claude-code-proxy/cc_traces/batch_20260721_145351/
 ### ③ SFT 训练集（最终目标） → batch 目录里的 `cleaned/`
 
 ```
-script/proxy/claude-code-proxy/cc_traces/batch_20260721_145351/cleaned/
+AscendOpGenSFT/dataset_distillation/proxy/claude-code-proxy/cc_traces/batch_20260721_145351/cleaned/
 ├── check_report.json （检测报告：多少 PASS / FAIL）
 ├── eval_report.json  （NPU 评测报告）
 ├── pass/             ← ⭐ 通过的样本（SFT 训练数据）
@@ -276,10 +311,10 @@ script/proxy/claude-code-proxy/cc_traces/batch_20260721_145351/cleaned/
 export EVAL_NPU_LIST="4,5"
 export CLEAN_JOBS=4            # 可选：并发数（默认 4）
 export CLEAN_TIMEOUT=1800      # 可选：单算子评测超时秒数（默认 1800）
-bash script/proxy/clean_pipeline.sh \
-    script/proxy/claude-code-proxy/cc_traces/batch_xxxx/ \
+bash AscendOpGenSFT/dataset_distillation/proxy/clean_pipeline.sh \
+    AscendOpGenSFT/dataset_distillation/proxy/claude-code-proxy/cc_traces/batch_xxxx/ \
     ./output/level_1 \
-    script/proxy/claude-code-proxy/cc_traces/batch_xxxx/cleaned/
+    AscendOpGenSFT/dataset_distillation/proxy/claude-code-proxy/cc_traces/batch_xxxx/cleaned/
 ```
 
 > 慢算子（cholesky 等）clean build + 全量用例实测需 400–600s，`CLEAN_TIMEOUT` 建议不低于 900s，否则真通过的算子会被误判为 TIMEOUT（TIMEOUT 与 ERROR 一样强制整组进入 `fail/`）。
@@ -293,8 +328,8 @@ bash script/proxy/clean_pipeline.sh \
 **批跑**：跑 2 个小算子验证全流程：
 
 ```bash
-bash script/run_benchmark_ascendc.sh \
-    --benchmark-dir /path/to/NPUKernelBench \
+bash AscendOpGenSFT/dataset_distillation/run_benchmark_ascendc.sh \
+    --benchmark-dir /path/to/ascendc-kernelgen-data/npu_benchmark \
     --level 1 --ids "3,4" --npu-list "4,5" \
     --output ./smoke_test
 ```
@@ -304,7 +339,7 @@ bash script/run_benchmark_ascendc.sh \
 **交互模式**：一条命令快速验证（不进交互界面，`-p` 模式问一句就退）：
 
 ```bash
-bash script/trace_claude.sh -- -p "回复:ok" --model <你的模型名>
+bash AscendOpGenSFT/dataset_distillation/trace_claude.sh -- -p "回复:ok" --model <你的模型名>
 ```
 
 跑通后应该看到：`[trace] proxy ready` + `[auth] mode=...` banner ✓ → claude 正常回复 ✓ → 退出后自动杀 proxy 并打印轨迹路径 ✓（该路径下 `trace.db` 存在）。
