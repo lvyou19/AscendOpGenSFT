@@ -8,13 +8,13 @@
 
 ## 第一步：准备项目和 benchmark 数据
 
-以下示例均以 **CANNBot 项目根目录**为工作目录。批跑工具随项目提供，位于 `AscendOpGenSFT/dataset_distillation/`，不在 benchmark 仓库中。
+以下示例以 **CANNBot 项目根目录**为工作目录，并假设 `AscendOpGenSFT` 位于该目录下。`AscendOpGenSFT` 仓库已经同时提供批跑工具和算子描述数据，**无需再 clone 其他 benchmark 仓库**：
+
+- 批跑工具：`AscendOpGenSFT/dataset_distillation/`
+- Benchmark 数据：`AscendOpGenSFT/benchmark/NPUKernelBench/`
 
 ```bash
 cd /path/to/tilelang2ascendc-ops-generator
-
-# 已有 benchmark 数据时可跳过 clone
-git clone -b br_data_distribution_update https://gitcode.com/sijiaali/ascendc-kernelgen-data.git /path/to/ascendc-kernelgen-data
 ```
 
 > **注意**：批跑脚本会调用 `claude -p` 生成算子，claude 需要加载 AscendC 相关 skill。如果使用项目级 skills（`.claude/skills/`），必须在包含该 `.claude` 目录的项目根目录下运行；如果使用全局 skills（`~/.claude/skills/`），可在其他目录运行，但要相应调整脚本路径。
@@ -39,7 +39,7 @@ git clone -b br_data_distribution_update https://gitcode.com/sijiaali/ascendc-ke
 
 ```bash
 bash /absolute/path/to/AscendOpGenSFT/dataset_distillation/run_benchmark_ascendc.sh \
-    --benchmark-dir /absolute/path/to/ascendc-kernelgen-data/npu_benchmark \
+    --benchmark-dir /absolute/path/to/AscendOpGenSFT/benchmark/NPUKernelBench \
     --level 1 \
     --ids "3,4" \
     --npu 0 \
@@ -145,7 +145,7 @@ claude 的 `settings.json` 不需要配 `ANTHROPIC_BASE_URL`（批跑脚本自�
 cd /path/to/tilelang2ascendc-ops-generator
 
 bash AscendOpGenSFT/dataset_distillation/run_benchmark_ascendc.sh \
-    --benchmark-dir /path/to/ascendc-kernelgen-data/npu_benchmark \
+    --benchmark-dir /path/to/AscendOpGenSFT/benchmark/NPUKernelBench \
     --level 1 \
     --ids "3,4" \
     --npu-list "4,5" \
@@ -179,7 +179,7 @@ bash AscendOpGenSFT/dataset_distillation/run_benchmark_ascendc.sh \
 export ANTHROPIC_API_KEY=sk-kimi
 export ANTHROPIC_BASE_URL=https://api.moonshot.cn/anthropic
 bash AscendOpGenSFT/dataset_distillation/run_benchmark_ascendc.sh \
-    --benchmark-dir /path/to/ascendc-kernelgen-data/npu_benchmark \
+    --benchmark-dir /path/to/AscendOpGenSFT/benchmark/NPUKernelBench \
     --level 1 --range 1-30 --npu-list "0,1,2,3" \
     --output ./output/level_1
 ```
@@ -189,7 +189,7 @@ bash AscendOpGenSFT/dataset_distillation/run_benchmark_ascendc.sh \
 export ANTHROPIC_API_KEY=sk-glm
 export ANTHROPIC_BASE_URL=https://open.bigmodel.cn/api/anthropic
 bash AscendOpGenSFT/dataset_distillation/run_benchmark_ascendc.sh \
-    --benchmark-dir /path/to/ascendc-kernelgen-data/npu_benchmark \
+    --benchmark-dir /path/to/AscendOpGenSFT/benchmark/NPUKernelBench \
     --level 1 --range 31-60 --npu-list "4,5,6,7" \
     --output ./output/level_1_window2
 ```
@@ -329,7 +329,7 @@ bash AscendOpGenSFT/dataset_distillation/proxy/clean_pipeline.sh \
 
 ```bash
 bash AscendOpGenSFT/dataset_distillation/run_benchmark_ascendc.sh \
-    --benchmark-dir /path/to/ascendc-kernelgen-data/npu_benchmark \
+    --benchmark-dir /path/to/AscendOpGenSFT/benchmark/NPUKernelBench \
     --level 1 --ids "3,4" --npu-list "4,5" \
     --output ./smoke_test
 ```
