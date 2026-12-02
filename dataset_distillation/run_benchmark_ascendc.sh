@@ -19,10 +19,10 @@
 #
 # 用法:
 #   # 单 NPU 模式
-#   bash .claude/skills/tilelang2ascend-performance-analyzer/script/run_benchmark_ascendc.sh --benchmark-dir /path/to/KernelBench --level 1 --range 41-53 --npu 0 --output /path/to/output
+#   bash AscendOpGenSFT/dataset_distillation/run_benchmark_ascendc.sh --benchmark-dir /path/to/KernelBench --level 1 --range 41-53 --npu 0 --output /path/to/output
 #
 #   # 多 NPU 并行模式
-#   bash .claude/skills/tilelang2ascend-performance-analyzer/script/run_benchmark_ascendc.sh --benchmark-dir /path/to/KernelBench --level 1 --range 1-30 --npu-list "0,1,2,3,4,5" --output /path/to/output
+#   bash AscendOpGenSFT/dataset_distillation/run_benchmark_ascendc.sh --benchmark-dir /path/to/KernelBench --level 1 --range 1-30 --npu-list "0,1,2,3,4,5" --output /path/to/output
 
 # ── 环境变量 ──
 # export ANTHROPIC_AUTH_TOKEN=sk-  # 替换为您的实际令牌
@@ -85,25 +85,25 @@ while [[ $# -gt 0 ]]; do
             shift
             ;;
         -h | --help)
-            echo "用法: bash .claude/skills/tilelang2ascend-performance-analyzer/script/run_benchmark_ascendc.sh --benchmark-dir <path> --level <N> [--range <start-end> | --ids <id_list>] [--npu <id> | --npu-list <list>] --output <path>"
+            echo "用法: bash AscendOpGenSFT/dataset_distillation/run_benchmark_ascendc.sh --benchmark-dir <path> --level <N> [--range <start-end>] [--ids <id_list>] [--npu <id>] [--npu-list <list>] --output <path> [--no-trace | --proxy-port=N]"
             echo ""
             echo "参数:"
             echo "  --benchmark-dir  KernelBench 根目录路径 (必填)"
             echo "  --level          Level 编号，如 1, 2, 3 (必填)"
-            echo "  --range          算子范围，如 41-53 (与 --ids 二选一)"
-            echo "  --ids            指定算子编号列表，逗号分隔，如 3,7,15 (与 --range 二选一)"
-            echo "  --npu            单 NPU 设备 ID，如 0 (默认 0，与 --npu-list 互斥)"
-            echo "  --npu-list       多 NPU 列表，逗号分隔，如 0,1,2,3,4,5 (与 --npu 互斥，优先级更高)"
+            echo "  --range          算子范围，如 41-53 (与 --ids 至少指定一个；同时指定时优先使用 --range)"
+            echo "  --ids            指定算子编号列表，逗号分隔，如 3,7,15 (与 --range 至少指定一个；同时指定时忽略 --ids)"
+            echo "  --npu            单 NPU 设备 ID，如 0 (默认 0；未指定 --npu-list 时生效)"
+            echo "  --npu-list       多 NPU 列表，逗号分隔，如 0,1,2,3,4,5 (指定后进入多 NPU 模式，并忽略 --npu)"
             echo "  --output         输出目录 (必填)"
             echo "  --no-trace       禁用轨迹采集（不起 proxy、不清洗，等价旧版无参行为；默认启用）"
             echo "  --proxy-port=N   固定 trace proxy 端口为 N（默认：自动探测空闲端口）"
             echo ""
             echo "示例:"
             echo "  # 单 NPU 串行模式"
-            echo "  bash .claude/skills/tilelang2ascend-performance-analyzer/script/run_benchmark_ascendc.sh --benchmark-dir /path/to/KernelBench --level 1 --range 1-30 --npu 0 --output /path/to/output"
+            echo "  bash AscendOpGenSFT/dataset_distillation/run_benchmark_ascendc.sh --benchmark-dir /path/to/KernelBench --level 1 --range 1-30 --npu 0 --output /path/to/output"
             echo ""
             echo "  # 多 NPU 并行模式"
-            echo "  bash .claude/skills/tilelang2ascend-performance-analyzer/script/run_benchmark_ascendc.sh --benchmark-dir /path/to/KernelBench --level 1 --range 1-30 --npu-list \"0,1,2,3,4,5\" --output /path/to/output"
+            echo "  bash AscendOpGenSFT/dataset_distillation/run_benchmark_ascendc.sh --benchmark-dir /path/to/KernelBench --level 1 --range 1-30 --npu-list \"0,1,2,3,4,5\" --output /path/to/output"
             exit 0
             ;;
         *)
